@@ -21,6 +21,9 @@ final class PanelModel: ObservableObject {
     @Published var message = ""
     @Published var progress = ProgressState.hidden
     @Published var choice: Choice?
+    @Published var toggleTitle: String?
+    @Published var toggleValue = false
+    var onToggle: ((Bool) -> Void)?
 }
 
 struct PanelView: View {
@@ -47,6 +50,13 @@ struct PanelView: View {
                     ProgressView().progressViewStyle(.linear)
                 case .fraction(let value):
                     ProgressView(value: value)
+                }
+                if let toggleTitle = model.toggleTitle {
+                    Toggle(toggleTitle, isOn: Binding(
+                        get: { model.toggleValue },
+                        set: { model.toggleValue = $0; model.onToggle?($0) }
+                    ))
+                    .toggleStyle(.checkbox)
                 }
                 if let choice = model.choice {
                     HStack {
@@ -81,12 +91,20 @@ final class InstallPanel {
         model.message = message
         model.progress = progress
         model.choice = nil
+        model.toggleTitle = nil
+        model.onToggle = nil
         if let icon { model.icon = icon }
         if !window.isVisible {
             window.setContentSize(host.view.fittingSize)
             pinToCorner()
             window.orderFrontRegardless()
         }
+    }
+
+    func showToggle(_ title: String, isOn: Bool, onChange: @escaping (Bool) -> Void) {
+        model.toggleValue = isOn
+        model.toggleTitle = title
+        model.onToggle = onChange
     }
 
     func setProgress(_ fraction: Double) {

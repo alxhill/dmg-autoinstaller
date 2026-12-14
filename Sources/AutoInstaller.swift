@@ -1,12 +1,5 @@
 import AppKit
 
-struct Options {
-    var watchDirectory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
-    var destination = URL(fileURLWithPath: "/Applications")
-    /// When false, apps that pass Gatekeeper install without a prompt; others still ask.
-    var askFirst = true
-}
-
 /// Mounts each disk image, copies its app into the destination, then ejects and trashes the image.
 @MainActor
 final class AutoInstaller {
@@ -21,14 +14,9 @@ final class AutoInstaller {
         let summary: String
     }
 
-    private let options: Options
     private let panel = InstallPanel()
     private var queue: [URL] = []
     private var isRunning = false
-
-    init(options: Options) {
-        self.options = options
-    }
 
     func enqueue(_ dmg: URL) {
         log("Detected \(dmg.path)")
@@ -84,7 +72,7 @@ final class AutoInstaller {
                 log("Couldn't trash \(name): \(error.localizedDescription)")
             }
             log("Installed \(app.path)")
-            panel.show("Installed \(title)", "Saved to \(options.destination.path)", icon: icon, progress: .hidden)
+            panel.show("Installed \(title)", "Saved to \(Settings.destination.path)", icon: icon, progress: .hidden)
             if await panel.ask("Open", cancel: "Done", timeout: 8) {
                 NSWorkspace.shared.open(app)
             }
@@ -106,22 +94,22 @@ final class AutoInstaller {
         let version = appVersion(source)
         let title = [appName, version].compactMap { $0 }.joined(separator: " ")
         let icon = NSWorkspace.shared.icon(forFile: source.path)
-        let target = options.destination.appendingPathComponent(source.lastPathComponent)
+        let target = Settings.destination.appendingPathComponent(source.lastPathComponent)
         let exists = FileManager.default.fileExists(atPath: target.path)
         let running = NSWorkspace.shared.runningApplications.filter {
-            $0.bundleURL?.standardizedFileURL.path == target.standardizedFileURL.path
+            $0 != .current && $0.bundleURL?.standardizedFileURL.path == target.standardizedFileURL.path
         }
 
         panel.show(title, "Checking signature…", icon: icon, progress: .indeterminate)
         let assessment = await assess(source)
 
-        if options.askFirst || !assessment.accepted {
+        if !Settings.autoInstall || !assessment.accepted {
             var lines: [String] = []
             if exists {
                 let current = appVersion(target).map { " \($0)" } ?? ""
-                lines.append("Replaces\(current) in \(options.destination.path).")
+                lines.append("Replaces\(current) in \(Settings.destination.path).")
             } else {
-                lines.append("Copies to \(options.destination.path).")
+                lines.append("Copies to \(Settings.destination.path).")
             }
             lines.append(assessment.summary)
             if !running.isEmpty {
@@ -140,8 +128,8 @@ final class AutoInstaller {
             }
         }
 
-        panel.show("Installing \(title)", "Copying to \(options.destination.path)…", icon: icon, progress: .fraction(0))
-        let staging = options.destination.appendingPathComponent(".\(appName)-\(UUID().uuidString.prefix(8)).app")
+        panel.show("Installing \(title)", "Copying to \(Settings.destination.path)…", icon: icon, progress: .fraction(0))
+        let staging = Settings.destination.appendingPathComponent(".\(appName)-\(UUID().uuidString.prefix(8)).app")
         do {
             try await copy(source, to: staging)
             if exists {
