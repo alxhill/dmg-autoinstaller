@@ -97,7 +97,8 @@ final class AutoInstaller {
         let target = Settings.destination.appendingPathComponent(source.lastPathComponent)
         let exists = FileManager.default.fileExists(atPath: target.path)
         let running = NSWorkspace.shared.runningApplications.filter {
-            $0 != .current && $0.bundleURL?.standardizedFileURL.path == target.standardizedFileURL.path
+            guard $0 != .current, let bundle = $0.bundleURL else { return false }
+            return Translocation.originalURL(bundle).standardizedFileURL.path == target.standardizedFileURL.path
         }
 
         panel.show(title, "Checking signature…", icon: icon, progress: .indeterminate)
@@ -132,6 +133,11 @@ final class AutoInstaller {
         let staging = Settings.destination.appendingPathComponent(".\(appName)-\(UUID().uuidString.prefix(8)).app")
         do {
             try await copy(source, to: staging)
+            do {
+                try Translocation.markAsMoved(staging)
+            } catch {
+                log("Couldn't mark \(appName) as moved: \(error.localizedDescription)")
+            }
             if exists {
                 try FileManager.default.trashItem(at: target, resultingItemURL: nil)
             }
