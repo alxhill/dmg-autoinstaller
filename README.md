@@ -33,7 +33,9 @@ To try it without the agent: `build/DMGAutoInstaller.app/Contents/MacOS/DMGAutoI
   un-notarized apps always ask first, even when installing without asking is on.
 - If the app being replaced is running, it is asked to quit first.
 - Images with no `.app`, or with more than one, are left alone and you're offered the option to open them.
-- Quarantine attributes are kept, so Gatekeeper still checks the app on first launch.
+- Quarantine attributes are kept, so Gatekeeper still checks the app on first launch. The app is also
+  marked as moved by the user, as Finder does, so macOS runs it from its installed location rather
+  than a temporary read-only copy (App Translocation).
 
 Settings are user defaults (`defaults write com.alxhill.DMGAutoInstaller <key> <value>`):
 `AutoInstall` (bool), `WatchDirectory` and `Destination` (paths).
